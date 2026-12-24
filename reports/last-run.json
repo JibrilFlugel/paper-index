@@ -13,7 +13,7 @@
  },
  "documents_in_store": 399,
  "drafts_skipped": 0,
- "duration_s": 27.149204908000684,
+ "duration_s": 10.069093834999997,
  "error": null,
  "files_embedded": 399,
  "mode": "live",
@@ -21,7 +21,7 @@
  "orphans_deleted": 0,
  "pages": 4,
  "remove_risk": [],
- "run_at": "2026-12-24T17:52:36Z",
+ "run_at": "2026-12-24T17:53:47Z",
  "store_name": "fileSearchStores/optisignssupportdocs-698jldrec8a2",
  "thin_bodies": []
 }
