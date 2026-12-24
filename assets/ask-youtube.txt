@@ -1,0 +1,17 @@
+To add a single YouTube video or Short in OptiSigns:
+
+* Go to **Files/Assets** in the OptiSigns portal, click **Apps**, search for **YouTube**, and select the **YouTube** app.
+* Paste a public or unlisted regular video, share, or Shorts link into the **URL** field (the **Name** field auto-fills with the video's title for internal organization and can be edited).
+* Optionally open **Display options** to toggle **Caption** or **Mute**, and use **Playback Options** (**Start At** / **End At**) to trim playback—note that timestamps in pasted URLs are removed.
+* Click **Save** to add the YouTube app to your **Files/Assets**.
+* Assign it to a screen via **Screens** > **Edit** > set **Content Type** to **Asset** > click **Change**, pick your YouTube app, and click **Save** (or add it to a Playlist, Schedule, or Split Screen).
+
+For live streams, playlists, channels, or troubleshooting, see the guide below.
+
+Article URL: https://support.optisigns.com/hc/en-us/articles/360051014713-How-to-Use-YouTube-with-OptiSigns
+
+Sources:
+- https://support.optisigns.com/hc/en-us/articles/360051014713-How-to-Use-YouTube-with-OptiSigns
+
+Article URL lines in answer: 1
+  Article URL: https://support.optisigns.com/hc/en-us/articles/360051014713-How-to-Use-YouTube-with-OptiSigns
