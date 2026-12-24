@@ -35,7 +35,7 @@ Add `-v "$PWD:/app" --user "$(id -u):$(id -g)"` to the `docker run` to keep `doc
 
 Chunking is server-side (`white_space_config`): **512 tokens/chunk, 64 overlap** — articles are short H2/H3 sections (median ~8 kB HTML), so 512 tokens keeps roughly one topic per chunk instead of merging sibling sections; 64 overlap keeps a cut list readable. The API exposes no chunk count, so the report gives the exact document count plus a client-side estimate (4 chars/token, same stride), labelled in `chunk_count_method`.
 
-`sha256` of the final Markdown is the truth (`updated_at` kept for reference): new id → write + upload; same hash → skipped; different hash → write, delete old document, upload new (Gemini documents are immutable); id gone from a complete listing → delete document + file. Removing >10% of known ids in one run aborts unless `--allow-mass-removal`. State is saved after every upload, so an interrupted run resumes.
+`sha256` of the final Markdown is the truth (`updated_at` kept for reference): new id → write + upload; same hash → skipped; different hash → write, delete old document, upload new (Gemini documents are immutable); id gone from a complete listing → delete document + file. Removing >10% of known ids in one run aborts unless `--allow-mass-removal`. State is saved after every upload, so an interrupted run resumes; each run also deletes orphan store documents (matched by `article_id` metadata) left by an interrupted state save, so the store keeps exactly one document per article. Steady state: `added=0 updated=0 skipped=399 removed=0`.
 
 ## Notes
 

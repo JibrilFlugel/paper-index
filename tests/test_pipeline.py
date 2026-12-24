@@ -184,6 +184,22 @@ def test_parallel_workers_upload_everything_once(tmp_path):
     assert len(State.load(make_settings(tmp_path).state_path).articles) == 4
 
 
+def test_reconcile_deletes_orphans_for_known_articles_only(tmp_path):
+    store = FakeStore()
+    do_run(tmp_path, [raw(1)], store)
+    store.docs["fileSearchStores/fake/documents/orphan-known"] = {
+        "article_id": "1", "url": "u", "sha": "x", "path": "p"}
+    store.docs["fileSearchStores/fake/documents/orphan-unknown"] = {
+        "article_id": "999", "url": "u", "sha": "x", "path": "p"}
+    _, report = do_run(tmp_path, [raw(1)], store)
+    assert report.orphans_deleted == 1
+    assert store.deletes == ["fileSearchStores/fake/documents/orphan-known"]
+    names = sorted(d.name for d in store.list_documents())
+    assert any("orphan-unknown" in n for n in names)
+    assert not any("orphan-known" in n for n in names)
+    assert report.documents_in_store == 2
+
+
 def test_title_change_renames_docs_file(tmp_path):
     store = FakeStore()
     do_run(tmp_path, [raw(1, title="Old Name")], store)

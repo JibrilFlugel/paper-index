@@ -146,9 +146,10 @@ def run(settings: Settings, source: ZendeskSource, store: Store | None,
     if delta.metadata_only_ids and not opts.dry_run:
         state.save(settings.state_path)
 
+    orphans_deleted = 0
     documents = len(state.articles)
     if not opts.dry_run and store is not None:
-        documents = len(store.list_documents())
+        documents, orphans_deleted = _reconcile(store, state, log)
     chunks = sum(estimate_chunks(item.markdown, settings.chunk_tokens, settings.chunk_overlap)
                  for item in scraped.items)
 
@@ -158,9 +159,27 @@ def run(settings: Settings, source: ZendeskSource, store: Store | None,
         counts=counts, store_name=state.store_name, documents_in_store=documents,
         files_embedded=documents, chunks_estimated_total=chunks,
         chunk_tokens=settings.chunk_tokens, chunk_overlap=settings.chunk_overlap,
-        changes=changes[:100], thin_bodies=[i.article.id for i in scraped.items if i.thin][:20], ok=True,
+        changes=changes[:100], orphans_deleted=orphans_deleted,
+        thin_bodies=[i.article.id for i in scraped.items if i.thin][:20], ok=True,
     )
     return _finish(report, reports_dir, opts, log)
+
+
+def _reconcile(store: Store, state: State, log: Log) -> tuple[int, int]:
+    """Delete documents for known articles that state no longer points at.
+
+    A run killed between upload and state save leaves an orphan document for an
+    article whose state entry already names a different document; remove those so
+    the store holds exactly one document per article.
+    """
+    documents = store.list_documents()
+    known = {entry.doc_name for entry in state.articles.values()}
+    orphans = [doc for doc in documents
+               if doc.name not in known and doc.metadata.get("article_id") in state.articles]
+    for doc in orphans:
+        store.delete(doc.name)
+        log(f"reconcile: deleted orphan document {doc.name}")
+    return len(documents) - len(orphans), len(orphans)
 
 
 def _entry_for(item: scrape.ScrapeItem, doc_name: str) -> Entry:

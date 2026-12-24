@@ -26,6 +26,7 @@ class RunReport:
     chunk_overlap: int
     chunk_count_method: str = "client-side estimate (4 chars/token)"
     changes: list[dict] = field(default_factory=list)
+    orphans_deleted: int = 0
     remove_risk: list[str] = field(default_factory=list)
     thin_bodies: list[str] = field(default_factory=list)
     ok: bool = True
@@ -45,6 +46,7 @@ class RunReport:
             f"store: {self.store_name or '-'} documents={self.documents_in_store}",
             f"embedding: files_in_store={self.files_embedded} chunks_estimated={self.chunks_estimated_total} "
             f"(chunk_tokens={self.chunk_tokens}, overlap={self.chunk_overlap}, {self.chunk_count_method})",
+            f"reconcile: orphans_deleted={self.orphans_deleted}",
             f"duration_s: {self.duration_s:.1f}",
             f"ok: {str(self.ok).lower()}",
         ]
