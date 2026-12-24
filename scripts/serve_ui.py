@@ -34,7 +34,7 @@ def main(argv: list[str] | None = None) -> int:
     load_dotenv()
     settings = load_settings()
     client = genai.Client(api_key=settings.api_key,
-                          http_options=types.HttpOptions(timeout=90_000))  # bound a stuck call
+                          http_options=types.HttpOptions(timeout=45_000))  # bound one attempt
     adapter = GeminiFileSearchStore(client, settings, log=lambda m: None)
     store_name = adapter.ensure_store(State.load(settings.state_path).store_name, require_existing=True)
     model = args.model or settings.model

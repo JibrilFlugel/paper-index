@@ -100,8 +100,9 @@ def make_handler(app: ChatApp):
 
 
 def serve(app: ChatApp, host: str = "127.0.0.1", port: int = 8765) -> None:
-    """Single-threaded on purpose: handlers run in the main thread, and the Gemini
-    sync client stalls when a call is first made from a spawned thread."""
+    """Single-threaded on purpose: one local user, one question at a time (the free
+    tier is rate-limited anyway), and no worker threads to reason about. Idle
+    sockets are dropped by Handler.timeout instead of blocking the accept loop."""
     server = HTTPServer((host, port), make_handler(app))
     app.log(f"serving on http://{host}:{port}  (Ctrl-C to stop)")
     try:
