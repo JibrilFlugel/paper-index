@@ -22,7 +22,7 @@ Add `-v "$PWD:/app" --user "$(id -u):$(id -g)"` to the `docker run` to keep `doc
 
 `.github/workflows/daily.yml` runs on GitHub Actions (`cron: 0 2 * * *` = 09:00 +07, plus manual dispatch): tests, build image, run the container against the checkout so only the delta uploads, commit `docs/ state/ reports/` back, upload the report artefact.
 
-- Logs: https://github.com/JibrilFlugel/paper-index/actions
+- Logs: https://github.com/JibrilFlugel/paper-index/actions/workflows/daily.yml
 - Last run artefact: https://github.com/JibrilFlugel/paper-index/blob/main/reports/last-run.json
 
 ## Assistant
