@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "outputDirectory": "ui",
+  "regions": ["sin1"],
+  "functions": {
+    "api/ask.py": {
+      "includeFiles": "{kb/**,state/index.json}",
+      "maxDuration": 240,
+      "memory": 1024
+    }
+  }
+}
