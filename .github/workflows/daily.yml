@@ -1,0 +1,65 @@
+name: daily-ingest
+
+on:
+  schedule:
+    - cron: "0 2 * * *"   # 02:00 UTC = 09:00 Asia/Ho_Chi_Minh
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-ingest
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: pytest -q
+
+  ingest:
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t paper-index:ci .
+
+      - name: Run ingest job (delta upload; writes docs/, state/, reports/ on the host)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp \
+            -e GEMINI_API_KEY \
+            -v "$PWD:/app" \
+            paper-index:ci
+
+      - name: Commit state, docs and report
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs state reports
+          if git diff --cached --quiet; then
+            echo "no changes to commit"
+          else
+            git commit -m "chore: daily ingest run $(date -u +%F)"
+            git push
+          fi
+
+      - name: Upload last-run report
+        uses: actions/upload-artifact@v4
+        with:
+          name: last-run-report
+          path: reports/last-run.json
+          if-no-files-found: error
