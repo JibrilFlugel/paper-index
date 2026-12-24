@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OptiBot clone</title>
+<style>
+  :root {
+    --ground: #DFE4E2;
+    --paper: #FBFBF8;
+    --ink: #15191A;
+    --muted: #5B6764;
+    --line: #C9D2CF;
+    --teal: #0D8A88;
+    --teal-dark: #0A6E6C;
+    --teal-wash: #E2F0EF;
+    --amber: #D9961A;
+    --red: #B3342C;
+    --sans: "Inter", "Segoe UI", "DejaVu Sans", system-ui, sans-serif;
+    --serif: "Charter", "Bitstream Charter", "Source Serif 4", Georgia, serif;
+    --mono: "JetBrains Mono", "DejaVu Sans Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  .page { max-width: 780px; margin: 0 auto; padding: 36px 20px 28px; }
+  .masthead { margin-bottom: 18px; }
+  .masthead h1 { font-size: 24px; font-weight: 650; letter-spacing: -0.01em; margin: 0 0 4px; }
+  .masthead p { margin: 0; font-size: 14.5px; color: var(--muted); max-width: 62ch; line-height: 1.45; }
+
+  .monitor { border: 1px solid #1b2224; border-radius: 12px; overflow: hidden; background: var(--paper); }
+  .bezel {
+    display: flex; align-items: center; gap: 10px;
+    background: #12181A; color: #C4D0CE;
+    padding: 9px 14px; font: 12px var(--mono);
+  }
+  .led { width: 9px; height: 9px; border-radius: 50%; background: var(--teal); flex: none; }
+  .led[data-state="searching"] { background: var(--amber); animation: pulse 0.9s ease-in-out infinite; }
+  .led[data-state="error"] { background: var(--red); }
+  @keyframes pulse { 50% { opacity: 0.35; } }
+  @media (prefers-reduced-motion: reduce) { .led[data-state="searching"] { animation: none; } }
+
+  .display {
+    height: clamp(340px, 52vh, 540px);
+    overflow-y: auto;
+    padding: 26px 28px 18px;
+    display: flex; flex-direction: column;
+  }
+  .start { margin: auto 0; }
+  .start-text { font-family: var(--serif); font-size: 18px; line-height: 1.5; color: var(--ink); margin: 0 0 14px; max-width: 46ch; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    font: 14px var(--sans); color: var(--teal-dark); background: transparent;
+    border: 1px solid var(--teal); border-radius: 4px; padding: 7px 11px; cursor: pointer;
+  }
+  .chip:hover { background: var(--teal-wash); }
+  .chip:focus-visible, #send:focus-visible, textarea:focus-visible, a:focus-visible {
+    outline: 2px solid var(--teal-dark); outline-offset: 2px;
+  }
+
+  .q {
+    align-self: flex-end; max-width: 80%;
+    background: var(--teal-wash); border: 1px solid #BFDCD9; border-radius: 14px 14px 3px 14px;
+    padding: 9px 14px; margin: 0 0 18px;
+    font: 15px/1.45 var(--sans); color: var(--ink);
+  }
+  .answer-block { margin: 0 0 22px; }
+  .who { font: 600 12.5px var(--sans); color: var(--teal-dark); margin: 0 0 5px; }
+  .answer { font-family: var(--serif); font-size: 17.5px; line-height: 1.55; }
+  .answer p { margin: 0 0 0.62em; max-width: 68ch; }
+  .answer ul, .answer ol { margin: 0 0 0.72em; padding-left: 1.2em; }
+  .answer li { margin: 0 0 0.3em; padding-left: 0.1em; max-width: 66ch; }
+  .answer li::marker { color: var(--teal); }
+  .answer strong { font-weight: 650; }
+  .answer code { font-family: var(--mono); font-size: 0.86em; background: #EDF1F0; padding: 0 3px; }
+  .answer a { color: var(--teal-dark); }
+  .url-line {
+    font-family: var(--mono); font-size: 12.5px; line-height: 1.5;
+    background: var(--teal-wash); border-left: 2px solid var(--teal);
+    padding: 6px 10px; margin: 10px 0 2px; word-break: break-all;
+  }
+  .url-line a { color: var(--teal-dark); }
+  .sources { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 8px; }
+  .sources-label { font-size: 12px; color: var(--muted); margin: 0 0 4px; }
+  .sources a { display: block; font-family: var(--mono); font-size: 12px; line-height: 1.6; color: var(--teal-dark); word-break: break-all; }
+  .pending { font-family: var(--serif); font-size: 17px; color: var(--muted); margin: 0 0 22px; }
+  .failed { font-family: var(--serif); font-size: 16.5px; color: var(--red); margin: 0 0 8px; }
+  .hint { font-family: var(--sans); font-size: 13px; color: var(--muted); margin: 0; }
+
+  .composer {
+    display: flex; gap: 10px; align-items: flex-end;
+    border-top: 1px solid var(--line); background: #F3F6F5; padding: 14px 16px;
+  }
+  textarea {
+    flex: 1; resize: none; min-height: 44px; max-height: 122px;
+    font: 15px/1.45 var(--sans); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: #fff;
+  }
+  textarea::placeholder { color: #7C8986; }
+  #send {
+    border: 0; border-radius: 8px; background: var(--teal); color: #fff;
+    font: 600 15px var(--sans); padding: 0 20px; height: 44px; cursor: pointer; flex: none;
+  }
+  #send:hover { background: var(--teal-dark); }
+  #send:disabled { opacity: 0.55; cursor: default; }
+
+  .foot { margin-top: 12px; font-size: 12.5px; color: var(--muted); }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  @media (max-width: 560px) {
+    .page { padding: 20px 12px 20px; }
+    .display { padding: 20px 16px 14px; height: clamp(320px, 50vh, 480px); }
+    .answer { font-size: 16.5px; }
+  }
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="masthead">
+    <h1>OptiBot clone</h1>
+    <p>Answers come from the 399 OptiSigns support articles in the File Search store, with the article links the answer used.</p>
+  </header>
+
+  <section class="monitor" aria-label="Chat with the OptiBot clone">
+    <div class="bezel">
+      <span class="led" id="led" data-state="ready" aria-hidden="true"></span>
+      <span id="status">ready · 399 support docs</span>
+    </div>
+
+    <div class="display" id="log" aria-live="polite">
+      <div class="start" id="start">
+        <p class="start-text">Ask about screens, playlists, apps, or billing. It only answers from the support docs.</p>
+        <div class="chips" role="group" aria-label="Example questions">
+          <button class="chip" type="button">How do I add a YouTube video?</button>
+          <button class="chip" type="button">Why is my screen offline?</button>
+          <button class="chip" type="button">How do I use the Embed app?</button>
+        </div>
+      </div>
+    </div>
+
+    <form class="composer" id="composer">
+      <label class="sr-only" for="question">Your question</label>
+      <textarea id="question" rows="1" maxlength="500" placeholder="Ask about OptiSigns…" autocomplete="off"></textarea>
+      <button type="submit" id="send">Ask</button>
+    </form>
+  </section>
+
+  <footer class="foot">Runs on your machine; the Gemini key stays on the server.</footer>
+</main>
+
+<script>
+(() => {
+  const log = document.getElementById("log");
+  const start = document.getElementById("start");
+  const form = document.getElementById("composer");
+  const input = document.getElementById("question");
+  const send = document.getElementById("send");
+  const led = document.getElementById("led");
+  const status = document.getElementById("status");
+  const READY = "ready · 399 support docs";
+  let busy = false;
+
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  function inline(text) {
+    return esc(text)
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/`(.+?)`/g, "<code>$1</code>")
+      .replace(/(https?:\/\/[^\s<)]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+  }
+
+  function renderAnswer(text) {
+    const lines = String(text || "").split(/\r?\n/);
+    let html = "";
+    let list = null;
+    const close = () => { if (list) { html += `</${list}>`; list = null; } };
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (!line) { close(); continue; }
+      const url = line.match(/^Article URL:\s*(\S+)/i);
+      if (url) {
+        close();
+        const href = esc(url[1]);
+        html += `<p class="url-line">Article URL: <a href="${href}" target="_blank" rel="noopener">${href}</a></p>`;
+        continue;
+      }
+      const bullet = line.match(/^[*-]\s+(.*)$/);
+      if (bullet) {
+        if (list !== "ul") { close(); html += "<ul>"; list = "ul"; }
+        html += `<li>${inline(bullet[1])}</li>`;
+        continue;
+      }
+      const numbered = line.match(/^\d+[.)]\s+(.*)$/);
+      if (numbered) {
+        if (list !== "ol") { close(); html += "<ol>"; list = "ol"; }
+        html += `<li>${inline(numbered[1])}</li>`;
+        continue;
+      }
+      close();
+      html += `<p>${inline(line)}</p>`;
+    }
+    close();
+    return html;
+  }
+
+  function renderSources(sources) {
+    if (!sources || !sources.length) return "";
+    const rows = sources.map((s) => {
+      const href = s.uri || s.title;
+      if (!href) return "";
+      return `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(href)}</a>`;
+    }).join("");
+    if (!rows) return "";
+    return `<div class="sources"><p class="sources-label">Sources from the store</p>${rows}</div>`;
+  }
+
+  function setState(state) {
+    led.dataset.state = state;
+    status.textContent = state === "searching" ? "searching the docs…" : state === "error" ? "request failed" : READY;
+  }
+
+  function scrollDown() { log.scrollTop = log.scrollHeight; }
+
+  function askQuestion(question) {
+    question = question.trim();
+    if (!question || busy) return;
+    busy = true;
+    send.disabled = true;
+    setState("searching");
+    if (start) start.remove();
+
+    const q = document.createElement("div");
+    q.className = "q";
+    q.textContent = question;
+    log.appendChild(q);
+
+    const pending = document.createElement("p");
+    pending.className = "pending";
+    pending.textContent = "Searching the support docs…";
+    log.appendChild(pending);
+    scrollDown();
+
+    fetch("/api/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question }),
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `request failed (${res.status})`);
+        return data;
+      })
+      .then((data) => {
+        pending.remove();
+        const block = document.createElement("div");
+        block.className = "answer-block";
+        block.innerHTML = `<p class="who">OptiBot</p><div class="answer">${renderAnswer(data.text) || "<p>No answer text came back.</p>"}</div>${renderSources(data.sources)}`;
+        log.appendChild(block);
+        setState("ready");
+      })
+      .catch((err) => {
+        pending.remove();
+        const block = document.createElement("div");
+        block.className = "answer-block";
+        block.innerHTML = `<p class="failed">The answer didn't come back: ${esc(err.message)}</p><p class="hint">The server kept running. Check the terminal running scripts/serve_ui.py, then ask again.</p>`;
+        log.appendChild(block);
+        setState("error");
+      })
+      .finally(() => {
+        busy = false;
+        send.disabled = false;
+        input.focus();
+        scrollDown();
+      });
+  }
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const question = input.value;
+    input.value = "";
+    input.style.height = "auto";
+    askQuestion(question);
+  });
+
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      form.requestSubmit();
+    }
+  });
+
+  input.addEventListener("input", () => {
+    input.style.height = "auto";
+    input.style.height = Math.min(input.scrollHeight, 122) + "px";
+  });
+
+  document.querySelectorAll(".chip").forEach((chip) => {
+    chip.addEventListener("click", () => { input.value = ""; askQuestion(chip.textContent); });
+  });
+})();
+</script>
+</body>
+</html>
