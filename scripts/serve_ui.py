@@ -40,7 +40,8 @@ def main(argv: list[str] | None = None) -> int:
     model = args.model or settings.model
 
     def ask_fn(question: str) -> chat.ChatAnswer:
-        return chat.ask(client, model, store_name, question, log=print)
+        return chat.ask(client, model, store_name, question,
+                        fallback_model=settings.fallback_model, log=print)
 
     app = ChatApp(ask_fn)
     app.log(f"assistant: model={model} store={store_name}")

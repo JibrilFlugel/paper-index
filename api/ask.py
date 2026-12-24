@@ -58,7 +58,8 @@ def make_app() -> ChatApp:
     store_name = store_name_from(settings)
     client = genai.Client(api_key=settings.api_key,
                           http_options=types.HttpOptions(timeout=ATTEMPT_TIMEOUT_MS))
-    app = ChatApp(lambda question: chat.ask(client, settings.model, store_name, question, log=print),
+    app = ChatApp(lambda question: chat.ask(client, settings.model, store_name, question,
+                                            fallback_model=settings.fallback_model, log=print),
                   log=print)
     _meta.update(model=settings.model, store=store_name)
     return app

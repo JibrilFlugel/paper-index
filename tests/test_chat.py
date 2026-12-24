@@ -123,6 +123,55 @@ def test_ask_gives_up_after_attempts(monkeypatch):
     assert client.models.calls == 2
 
 
+class ScriptedModels:
+    """Per-model scripted failures, then a fixed answer; records which models were called."""
+
+    def __init__(self, errors_by_model, text="ok"):
+        self.errors = {k: list(v) for k, v in errors_by_model.items()}
+        self.text = text
+        self.calls = []
+
+    def generate_content(self, **kwargs):
+        model = kwargs["model"]
+        self.calls.append(model)
+        pending = self.errors.get(model)
+        if pending:
+            raise pending.pop(0)
+        return fake_response(self.text)
+
+
+class FakeClientTwo:
+    def __init__(self, errors_by_model, text="ok"):
+        self.models = ScriptedModels(errors_by_model, text)
+
+    @property
+    def calls(self):
+        return self.models.calls
+
+
+def test_ask_falls_back_to_second_model_after_primary_fails(monkeypatch):
+    import kb.chat as chat_module
+    monkeypatch.setattr(chat_module.time, "sleep", lambda seconds: None)
+    client = FakeClientTwo({"primary": [RuntimeError("503 UNAVAILABLE")] * 2}, text="from fallback")
+    answer = ask(client, "primary", "s", "q", attempts=2, fallback_model="fallback")
+    assert answer.text == "from fallback" and answer.model == "fallback"
+    assert client.calls == ["primary", "primary", "fallback"]
+
+
+def test_ask_fallback_is_not_used_for_non_transient_errors(monkeypatch):
+    import pytest
+    client = FakeClientTwo({"primary": [ValueError("bad request")]})
+    with pytest.raises(ValueError):
+        ask(client, "primary", "s", "q", attempts=2, fallback_model="fallback")
+    assert client.calls == ["primary"]
+
+
+def test_ask_records_fallback_not_used_when_primary_succeeds(monkeypatch):
+    client = FakeClientTwo({}, text="primary ok")
+    answer = ask(client, "primary", "s", "q", fallback_model="fallback")
+    assert answer.model == "primary" and client.calls == ["primary"]
+
+
 def test_ask_handles_missing_text():
     client = FakeClient(SimpleNamespace(text=None, candidates=[]))
     assert ask(client, "m", "s", "q").text == ""

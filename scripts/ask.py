@@ -38,7 +38,8 @@ def main(argv: list[str] | None = None) -> int:
         adapter = GeminiFileSearchStore(client, settings, log=lambda m: None)
         store_name = adapter.ensure_store(State.load(settings.state_path).store_name, require_existing=True)
 
-    answer = chat.ask(client, args.model or settings.model, store_name, args.question, log=print)
+    answer = chat.ask(client, args.model or settings.model, store_name, args.question,
+                      fallback_model=settings.fallback_model, log=print)
     print(answer.text)
 
     print("\nSources:")

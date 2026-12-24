@@ -25,6 +25,7 @@ class Settings:
     docs_dir: Path
     state_path: Path
     reports_dir: Path
+    fallback_model: str = "gemini-3.5-flash-lite"
 
 
 def load_settings(env: Mapping[str, str] | None = None) -> Settings:
@@ -44,6 +45,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         store_display_name=e.get("FILE_SEARCH_STORE_DISPLAY_NAME", "optisigns-support-docs"),
         embedding_model=e.get("EMBEDDING_MODEL", "models/gemini-embedding-001"),
         model=e.get("GEMINI_MODEL", "gemini-helium"),
+        fallback_model=e.get("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite"),
         chunk_tokens=chunk_tokens,
         chunk_overlap=chunk_overlap,
         zendesk_base=e.get("ZENDESK_BASE", "https://support.optisigns.com").rstrip("/"),
