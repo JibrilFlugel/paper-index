@@ -1,0 +1,27 @@
+{
+ "articles_seen": 399,
+ "changes": [],
+ "chunk_count_method": "client-side estimate (4 chars/token)",
+ "chunk_overlap": 64,
+ "chunk_tokens": 512,
+ "chunks_estimated_total": 1647,
+ "counts": {
+  "added": 0,
+  "removed": 0,
+  "skipped": 399,
+  "updated": 0
+ },
+ "documents_in_store": 399,
+ "drafts_skipped": 0,
+ "duration_s": 27.149204908000684,
+ "error": null,
+ "files_embedded": 399,
+ "mode": "live",
+ "ok": true,
+ "orphans_deleted": 0,
+ "pages": 4,
+ "remove_risk": [],
+ "run_at": "2026-12-24T17:52:36Z",
+ "store_name": "fileSearchStores/optisignssupportdocs-698jldrec8a2",
+ "thin_bodies": []
+}
