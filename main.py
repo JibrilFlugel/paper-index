@@ -23,6 +23,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--allow-mass-removal", action="store_true", help="override the >10%% removal guard")
     parser.add_argument("--workers", type=int, default=1,
                         help="parallel uploads (default 1; useful for the first full ingest)")
+    parser.add_argument("--reset-state", action="store_true",
+                        help="discard state/index.json and re-ingest everything into this key's store")
     return parser.parse_args(argv)
 
 
@@ -54,7 +56,7 @@ def main(argv: list[str] | None = None) -> int:
     options = RunOptions(dry_run=args.dry_run, limit=args.limit,
                          simulate_update=args.simulate_update,
                          allow_mass_removal=args.allow_mass_removal,
-                         workers=max(1, args.workers))
+                         workers=max(1, args.workers), reset_state=args.reset_state)
     try:
         store = None if args.dry_run else build_store(settings)
         report = run(settings, source, store, docs_dir=settings.docs_dir,

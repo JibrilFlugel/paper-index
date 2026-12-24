@@ -14,7 +14,7 @@ from .config import Settings
 from .delta import DeltaOptions, RemovalGuardError, plan
 from .report import RunReport, estimate_chunks, utc_now_iso, write_report
 from .state import Entry, State
-from .store import Store
+from .store import Store, StoreNotVisibleError
 from .zendesk import ZendeskSource
 
 Log = Callable[[str], None]
@@ -31,6 +31,7 @@ class RunOptions:
     simulate_update: str | None = None
     allow_mass_removal: bool = False
     workers: int = 1
+    reset_state: bool = False
 
 
 def run(settings: Settings, source: ZendeskSource, store: Store | None,
@@ -46,6 +47,12 @@ def run(settings: Settings, source: ZendeskSource, store: Store | None,
     log(f"scraped {len(scraped.items)} of {scraped.total_seen} articles ({scraped.pages} pages)")
     state = State.load(settings.state_path)
 
+    if opts.reset_state:
+        log(f"reset-state: discarding {len(state.articles)} state entries (store {state.store_name or '-'})")
+        state = State()
+        if not opts.dry_run:
+            state.save(settings.state_path)
+
     if opts.simulate_update:
         target = state.articles.get(str(opts.simulate_update))
         if target is None:
@@ -55,7 +62,13 @@ def run(settings: Settings, source: ZendeskSource, store: Store | None,
 
     if not opts.dry_run:
         assert store is not None
-        state.store_name = store.ensure_store(state.store_name)
+        try:
+            state.store_name = store.ensure_store(state.store_name,
+                                                  require_existing=bool(state.articles))
+        except StoreNotVisibleError as error:
+            log(f"ERROR: {error}")
+            return _finish(_failure_report(settings, scraped, state, mode, started, str(error)),
+                           reports_dir, opts, log)
         log(f"store: {state.store_name}")
 
     try:

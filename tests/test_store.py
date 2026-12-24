@@ -1,3 +1,4 @@
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -24,6 +25,71 @@ def test_document_name_from_dict_response():
 def test_document_name_from_operation_missing_returns_empty():
     assert document_name_from_operation(SimpleNamespace(response=None)) == ""
     assert document_name_from_operation(SimpleNamespace(response=SimpleNamespace(name="operations/abc"))) == ""
+
+
+class FakeStoresApi:
+    def __init__(self, stores):
+        self._stores = list(stores)
+        self.created = []
+
+    def list(self):
+        return iter(self._stores)
+
+    def create(self, config):
+        from types import SimpleNamespace
+        store = SimpleNamespace(name=f"fileSearchStores/new-{len(self.created) + 1}",
+                                display_name=config["display_name"])
+        self.created.append(store)
+        return store
+
+
+class FakeClient:
+    def __init__(self, stores):
+        self.file_search_stores = FakeStoresApi(stores)
+
+
+def make_store_adapter(stores):
+    from kb.config import Settings
+    from kb.store import GeminiFileSearchStore
+    settings = Settings(api_key="k", store_display_name="optisigns-support-docs",
+                        embedding_model="models/gemini-embedding-001", model="gemini-helium",
+                        chunk_tokens=512, chunk_overlap=64, zendesk_base="https://x",
+                        zendesk_locale="en-us", docs_dir=Path("docs"),
+                        state_path=Path("state/index.json"), reports_dir=Path("reports"))
+    client = FakeClient(stores)
+    return GeminiFileSearchStore(client, settings, log=lambda m: None), client
+
+
+def test_ensure_store_reuses_preferred_store():
+    from types import SimpleNamespace
+    adapter, client = make_store_adapter([SimpleNamespace(name="fileSearchStores/abc", display_name="other")])
+    assert adapter.ensure_store("fileSearchStores/abc", require_existing=True) == "fileSearchStores/abc"
+    assert client.file_search_stores.created == []
+
+
+def test_ensure_store_matches_display_name():
+    from types import SimpleNamespace
+    adapter, client = make_store_adapter([
+        SimpleNamespace(name="fileSearchStores/other", display_name="nope"),
+        SimpleNamespace(name="fileSearchStores/mine", display_name="optisigns-support-docs"),
+    ])
+    assert adapter.ensure_store("fileSearchStores/gone", require_existing=True) == "fileSearchStores/mine"
+    assert client.file_search_stores.created == []
+
+
+def test_ensure_store_creates_when_nothing_matches_and_not_required():
+    adapter, client = make_store_adapter([])
+    assert adapter.ensure_store("", require_existing=False) == "fileSearchStores/new-1"
+    assert len(client.file_search_stores.created) == 1
+
+
+def test_ensure_store_raises_when_preferred_missing_and_required():
+    import pytest
+    from kb.store import StoreNotVisibleError
+    adapter, client = make_store_adapter([SimpleNamespace(name="fileSearchStores/other", display_name="x")])
+    with pytest.raises(StoreNotVisibleError):
+        adapter.ensure_store("fileSearchStores/gone", require_existing=True)
+    assert client.file_search_stores.created == []
 
 
 def test_is_retryable_classifies_errors():

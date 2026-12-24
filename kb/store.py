@@ -20,10 +20,14 @@ class StoreDoc:
     metadata: dict[str, str] = field(default_factory=dict)
 
 
+class StoreNotVisibleError(RuntimeError):
+    """The API key cannot see the store the state points at (different Google project?)."""
+
+
 class Store(Protocol):
     """What the pipeline needs from a vector store (faked in tests)."""
 
-    def ensure_store(self, preferred: str = "") -> str: ...
+    def ensure_store(self, preferred: str = "", require_existing: bool = False) -> str: ...
     def upload(self, md_path: Path, article_id: str, url: str, sha256: str) -> str: ...
     def delete(self, doc_name: str) -> None: ...
     def list_documents(self) -> list[StoreDoc]: ...
@@ -86,7 +90,7 @@ class GeminiFileSearchStore:
         self.store_name = ""
 
     # ---- store lifecycle -------------------------------------------------
-    def ensure_store(self, preferred: str = "") -> str:
+    def ensure_store(self, preferred: str = "", require_existing: bool = False) -> str:
         stores = list(self.client.file_search_stores.list())
         for store in stores:
             if preferred and store.name == preferred:
@@ -96,6 +100,12 @@ class GeminiFileSearchStore:
             if getattr(store, "display_name", "") == self.settings.store_display_name:
                 self.store_name = store.name
                 return self.store_name
+        if preferred and require_existing:
+            raise StoreNotVisibleError(
+                f"state expects file search store {preferred} but this API key cannot see it "
+                f"({len(stores)} store(s) visible to the key); use the key that owns the store, "
+                f"or re-ingest into this key's project with --reset-state"
+            )
         created = self.client.file_search_stores.create(config={
             "display_name": self.settings.store_display_name,
             "embedding_model": self.settings.embedding_model,

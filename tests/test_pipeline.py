@@ -38,7 +38,9 @@ class FakeStore:
         self.deletes = []
         self.counter = 0
 
-    def ensure_store(self, preferred=""):
+    def ensure_store(self, preferred="", require_existing=False):
+        self.seen_preferred = preferred
+        self.seen_require_existing = require_existing
         return self.store_name
 
     def upload(self, md_path, article_id, url, sha256):
@@ -198,6 +200,43 @@ def test_reconcile_deletes_orphans_for_known_articles_only(tmp_path):
     assert any("orphan-unknown" in n for n in names)
     assert not any("orphan-known" in n for n in names)
     assert report.documents_in_store == 2
+
+
+class InvisibleStore(FakeStore):
+    """Simulates a key that cannot see the store named in state."""
+
+    def ensure_store(self, preferred="", require_existing=False):
+        from kb.store import StoreNotVisibleError
+        raise StoreNotVisibleError(f"state expects file search store {preferred} but this API key cannot see it")
+
+
+def test_store_not_visible_fails_loudly(tmp_path):
+    store = FakeStore()
+    do_run(tmp_path, [raw(1)], store)
+    other = InvisibleStore()
+    _, report = do_run(tmp_path, [raw(1)], other)
+    assert report.ok is False
+    assert "cannot see it" in (report.error or "")
+    assert other.uploads == []
+
+
+def test_reset_state_reingests_everything(tmp_path):
+    store = FakeStore()
+    do_run(tmp_path, [raw(1), raw(2)], store)
+    _, report = do_run(tmp_path, [raw(1), raw(2)], store, reset_state=True)
+    assert report.counts == {"added": 2, "updated": 0, "skipped": 0, "removed": 0}
+    assert store.uploads == ["1", "2", "1", "2"]
+    assert set(State.load(make_settings(tmp_path).state_path).articles) == {"1", "2"}
+
+
+def test_ensure_store_requires_existing_only_when_state_has_articles(tmp_path):
+    store = FakeStore()
+    do_run(tmp_path, [], store)
+    assert store.seen_require_existing is False
+    do_run(tmp_path, [raw(1)], store)
+    assert store.seen_require_existing is False  # state is still empty before the first upload
+    do_run(tmp_path, [raw(1)], store)
+    assert store.seen_require_existing is True
 
 
 def test_title_change_renames_docs_file(tmp_path):
