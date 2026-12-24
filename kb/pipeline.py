@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
@@ -28,6 +30,7 @@ class RunOptions:
     limit: int | None = None
     simulate_update: str | None = None
     allow_mass_removal: bool = False
+    workers: int = 1
 
 
 def run(settings: Settings, source: ZendeskSource, store: Store | None,
@@ -72,10 +75,8 @@ def run(settings: Settings, source: ZendeskSource, store: Store | None,
     changes: list[dict] = []
     if not opts.dry_run:
         docs_dir.mkdir(parents=True, exist_ok=True)
-    total_ops = len(delta.added) + len(delta.updated)
-    done = 0
 
-    # 1. Removals
+    # 1. Removals (sequential: they are rare and touch docs/ and the store together)
     for article_id in delta.removed_ids:
         entry = state.articles[article_id]
         changes.append({"id": article_id, "title": entry.title, "op": "removed"})
@@ -90,43 +91,46 @@ def run(settings: Settings, source: ZendeskSource, store: Store | None,
         state.save(settings.state_path)
         log(f"removed {article_id} {entry.title[:60]}")
 
-    # 2. New articles
-    for item in delta.added:
-        done += 1
+    # 2. Adds and updates (optionally concurrent; state is saved after each success)
+    lock = threading.Lock()
+    done_counter = {"n": 0}
+    total_ops = len(delta.added) + len(delta.updated)
+
+    def apply_op(item: scrape.ScrapeItem, kind: str) -> dict:
         article_id = item.article.id
         path = docs_dir / item.filename
-        changes.append({"id": article_id, "title": item.article.title, "op": "added"})
-        if opts.dry_run:
-            continue
-        path.write_text(item.markdown, encoding="utf-8")
-        assert store is not None
-        doc_name = store.upload(path, article_id, item.article.url, item.sha256)
-        state.put(article_id, _entry_for(item, doc_name))
-        state.save(settings.state_path)
-        log(f"[{done}/{total_ops}] added {article_id} -> {doc_name}")
+        prior = state.articles.get(article_id)
+        if not opts.dry_run:
+            path.write_text(item.markdown, encoding="utf-8")
+            if prior is not None and prior.filename != item.filename:
+                old_file = docs_dir / prior.filename
+                if old_file.exists():
+                    old_file.unlink()
+            assert store is not None
+            if prior is not None:
+                store.delete(prior.doc_name)
+            doc_name = store.upload(path, article_id, item.article.url, item.sha256)
+            new_entry = _entry_for(item, doc_name)
+            with lock:
+                state.put(article_id, new_entry)
+                state.save(settings.state_path)
+                done_counter["n"] += 1
+                log(f"[{done_counter['n']}/{total_ops}] {kind} {article_id} -> {doc_name}")
+        else:
+            with lock:
+                done_counter["n"] += 1
+        return {"id": article_id, "title": item.article.title, "op": kind}
 
-    # 3. Changed articles: replace document, remove renamed file
-    for item in delta.updated:
-        done += 1
-        article_id = item.article.id
-        entry = state.articles[article_id]
-        path = docs_dir / item.filename
-        changes.append({"id": article_id, "title": item.article.title, "op": "updated"})
-        if opts.dry_run:
-            continue
-        path.write_text(item.markdown, encoding="utf-8")
-        if entry.filename != item.filename:
-            old_file = docs_dir / entry.filename
-            if old_file.exists():
-                old_file.unlink()
-        assert store is not None
-        store.delete(entry.doc_name)
-        doc_name = store.upload(path, article_id, item.article.url, item.sha256)
-        state.put(article_id, _entry_for(item, doc_name))
-        state.save(settings.state_path)
-        log(f"[{done}/{total_ops}] updated {article_id} -> {doc_name}")
+    ops: list[tuple[scrape.ScrapeItem, str]] = (
+        [(item, "added") for item in delta.added] + [(item, "updated") for item in delta.updated])
+    if opts.workers > 1 and ops and not opts.dry_run:
+        with ThreadPoolExecutor(max_workers=opts.workers) as pool:
+            changes.extend(pool.map(lambda pair: apply_op(*pair), ops))
+    else:
+        for pair in ops:
+            changes.append(apply_op(*pair))
 
-    # 4. Skipped: make sure every docs/ file exists, refresh metadata-only entries
+    # 3. Skipped: make sure every docs/ file exists, refresh metadata-only entries
     for article_id in delta.skipped_ids:
         if opts.dry_run:
             continue

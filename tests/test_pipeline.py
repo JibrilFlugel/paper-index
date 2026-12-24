@@ -176,6 +176,14 @@ def test_mass_removal_aborts_with_failed_report(tmp_path):
     assert store.deletes == []
 
 
+def test_parallel_workers_upload_everything_once(tmp_path):
+    store = FakeStore()
+    _, report = do_run(tmp_path, [raw(1), raw(2), raw(3), raw(4)], store, workers=4)
+    assert report.counts == {"added": 4, "updated": 0, "skipped": 0, "removed": 0}
+    assert sorted(store.uploads) == ["1", "2", "3", "4"]
+    assert len(State.load(make_settings(tmp_path).state_path).articles) == 4
+
+
 def test_title_change_renames_docs_file(tmp_path):
     store = FakeStore()
     do_run(tmp_path, [raw(1, title="Old Name")], store)
