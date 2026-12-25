@@ -3,7 +3,6 @@ name: daily-ingest
 on:
   schedule:
     - cron: "0 2 * * *"   # 02:00 UTC = 09:00 Asia/Ho_Chi_Minh
-    - cron: "25 10 * * *"  # TEMP 2026-12-25: one-off check of the scheduled trigger path; removed once it fires
   workflow_dispatch:
 
 permissions:
