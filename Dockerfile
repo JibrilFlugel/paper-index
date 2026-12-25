@@ -14,5 +14,5 @@ COPY kb ./kb
 
 # One ingest pass, then exit 0. Set DOCS_DIR/STATE_PATH/REPORTS_DIR (or mount the repo at /app)
 # to keep the scraped docs, delta state and run report outside the container.
-# ENTRYPOINT (not CMD) so flags pass through: docker run --rm -e GEMINI_API_KEY=... paper-index --dry-run
+# ENTRYPOINT (not CMD) so flags pass through: docker run --rm -e API_KEY=... paper-index --dry-run
 ENTRYPOINT ["python", "main.py"]

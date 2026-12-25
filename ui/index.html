@@ -247,6 +247,13 @@
     log.appendChild(pending);
     scrollDown();
 
+    // Free-tier answers can take a minute; say so instead of looking hung.
+    const slow = setTimeout(() => {
+      if (!pending.isConnected) return;
+      status.textContent = "still searching — the free tier can take up to a minute…";
+      pending.textContent = "Still searching — the free tier model can take up to a minute…";
+    }, 8000);
+
     fetch("/api/ask", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -269,11 +276,12 @@
         pending.remove();
         const block = document.createElement("div");
         block.className = "answer-block";
-        block.innerHTML = `<p class="failed">The answer didn't come back: ${esc(err.message)}</p><p class="hint">The server kept running. Check the terminal running scripts/serve_ui.py, then ask again.</p>`;
+        block.innerHTML = `<p class="failed">The answer didn't come back: ${esc(err.message)}</p><p class="hint">Check the terminal running scripts/serve_ui.py (or the Vercel function logs), then ask again.</p>`;
         log.appendChild(block);
         setState("error");
       })
       .finally(() => {
+        clearTimeout(slow);
         busy = false;
         send.disabled = false;
         input.focus();

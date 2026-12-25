@@ -31,9 +31,9 @@ class Settings:
 def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     """Build Settings from the environment. `env` is injectable for tests."""
     e = os.environ if env is None else env
-    api_key = (e.get("GEMINI_API_KEY") or e.get("GOOGLE_API_KEY") or "").strip()
+    api_key = (e.get("GEMINI_API_KEY") or e.get("GOOGLE_API_KEY") or e.get("API_KEY") or "").strip()
     if not api_key:
-        raise ConfigError("GEMINI_API_KEY is not set (copy .env.sample to .env)")
+        raise ConfigError("GEMINI_API_KEY is not set (or API_KEY / GOOGLE_API_KEY; copy .env.sample to .env)")
 
     chunk_tokens = int(e.get("CHUNK_TOKENS", "512"))
     chunk_overlap = int(e.get("CHUNK_OVERLAP", "64"))
