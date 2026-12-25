@@ -9,7 +9,7 @@ WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY main.py pyproject.toml ./
+COPY main.py ./
 COPY kb ./kb
 
 # One ingest pass, then exit 0. Set DOCS_DIR/STATE_PATH/REPORTS_DIR (or mount the repo at /app)
